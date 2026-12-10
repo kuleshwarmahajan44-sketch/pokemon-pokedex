@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+ <meta charset="UTF-8">
+ <meta name="viewport"
+       content="width=device-width,initial-scale=1.0">
+       <title>My Pokedex</title> 
+<style>
+   *{
+    box-sizing:border-box;
+   }
+   body {
+     margin:0;
+     font-family:Arial,sans-serif;
+     background:var(--bg);
+     color:var(--text);
+     transition:0.3s;
+     min-height:100vh;
+   }
+   :root {
+    --bg:#f1f5f9;
+    --card:white;
+    --text:#172033;
+    --muted:#64748b;
+    --button:#2563eb;
+    --border:#e2e8f0;
+   }
+   [data-theme="dark"]{
+    --bg:#111827;
+    --card:#1f2937;
+    --text:#f9fafb;
+    --muted:#cbd591;
+    --button:#3b82f6;
+    --border:#374151;
+   }
+   header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:20px 8%;
+    border-bottom:1px solid var(--border);
+   }
+   button{
+    background:var(--button);
+    color:white;
+    border:none;
+    border-radius:8px;
+    padding:12px 18px;
+    cursor:pointer;
+    font-size:15px;
+   }
+   button:hover{
+    opacity:0.85;
+   }
+   main{
+    max-width:850px;
+    margin:40px auto;
+    padding:20px;
+   }
+   .pokemon-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 30px;
+    text-align: center;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.08);
+}
+#pokemonImage {
+    width: 200px;
+    height: 200px;
+    object-fit: contain;
+    margin: 15px auto;
+}
+#pokemonName {
+    font-size: 30px;
+    text-transform: capitalize;
+    margin: 10px;
+}
+#pokemonDetails {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-top: 25px;
+}
+@media(max-width: 500px) {
+    header {
+        padding: 15px;
+    }
+
+    header h1 {
+        font-size: 21px;
+    }
+
+    main {
+        margin: 20px auto;
+        padding: 12px;
+    }
+
+    .pokemon-card {
+        padding: 18px;
+    }
+}
+</style>
+</head>
+<body>
+    <header>
+        <h1> ⚡My pokedex </h1>
+        <button id="themeButton"
+              onclick="changeTheme()">
+            🌙Dark Mode
+        </button>
+    </header>
+    <main>
+    <button onclick="getRandomPokemon()">
+    Random Pokémon
+</button>
+<p id="status">Loading...</p>
+
+<section class="pokemon-card">
+    <img id="pokemonImage" src="" alt="Pokemon">
+    <h2 id="pokemonName">Pokemon Name</h2>
+    <div id="pokemonDetails"></div>
+</section>
+</main>
+<script>
+async function getRandomPokemon() {
+
+    const status = document.getElementById("status");
+
+    status.textContent = "Loading Pokemon...";
+
+    try {
+
+        const response = await fetch(
+            "/api/pokemon/random"
+        );
+
+        if (!response.ok) {
+            throw new Error("Failed to fetch Pokemon");
+        }
+
+        const pokemon = await response.json();
+
+        displayPokemon(pokemon);
+
+        status.textContent = "Pokemon loaded successfully!";
+
+    }
+    catch (error) {
+
+        status.textContent = error.message;
+
+    }
+}
+
+function displayPokemon(pokemon){
+document.getElementById("pokemonName").textContent =
+    pokemon.name?.english || "Unknown Pokemon";
+
+const image = document.getElementById("pokemonImage");
+
+image.src =
+    `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${pokemon.id}.png`;
+
+image.style.display = "block";
+const details =
+    document.getElementById("pokemonDetails");
+
+details.replaceChildren();
+addDetail(details, "Species", pokemon.species);
+addDetail(details, "Type", pokemon.type.join(", "));
+addDetail(details, "Japanese", pokemon.name?.japanese);
+addDetail(details, "Chinese", pokemon.name?.chinese);
+addDetail(details, "French", pokemon.name?.french);
+addDetail(details, "Description", pokemon.description);
+const statsTitle = document.createElement("h3");
+
+statsTitle.textContent = "Base Stats";
+
+details.appendChild(statsTitle);
+for (const [stat, value] of Object.entries(pokemon.base)) {
+
+    addDetail(details, stat, value);
+
+}
+}
+function addDetail(container, title, value) {
+
+    if (value === undefined || value === null) return;
+
+    const div = document.createElement("div");
+    div.className = "detail";
+
+    const heading = document.createElement("strong");
+    heading.textContent = title;
+
+    const content = document.createElement("span");
+    content.textContent = value;
+
+    div.append(heading, content);
+    container.appendChild(div);
+}
+async function changeTheme() {
+
+    const currentTheme =
+        document.documentElement.dataset.theme || "light";
+
+    const newTheme =
+        currentTheme === "light" ? "dark" : "light";
+
+    try {
+
+        const response = await fetch(
+            `/api/theme/${newTheme}`,
+            {
+                method: "PUT"
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("Could not change theme");
+        }
+
+        const data = await response.json();
+
+        applyTheme(data.theme);
+
+    }
+    catch (error) {
+
+        document.getElementById("status")
+            .textContent = error.message;
+
+    }
+}
+function applyTheme(theme) {
+
+    document.documentElement.dataset.theme = theme;
+
+    document.getElementById("themeButton")
+        .textContent =
+        theme === "light"
+            ? "🌙 Dark Mode"
+            : "☀️ Light Mode";
+}
+async function loadTheme() {
+
+    try {
+
+        const response = await fetch("/api/theme");
+
+        if (!response.ok) {
+            throw new Error("Could not load theme");
+        }
+
+        const data = await response.json();
+
+        applyTheme(data.theme);
+
+    }
+    catch (error) {
+
+        console.error(error);
+
+        applyTheme("light");
+
+    }
+}
+loadTheme();
+getRandomPokemon();
+</script>
+
+</body>    
+</html>
